@@ -631,9 +631,9 @@ from sqlalchemy import inspect
 import sqlalchemy as sa
 from ckan.common import config
 
-engine = sa.create_engine(config.get('sqlalchemy.url'))
 def get_approved_showcase_ids():
-    inspector = inspect(engine)
+    # use CKAN's engine instead of a private pool per worker
+    inspector = inspect(model.meta.engine)
     if not inspector.has_table('showcase_approval'):
         return []
     

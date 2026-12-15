@@ -1,3 +1,4 @@
+from sqlalchemy.pool import NullPool
 from sqlalchemy import Column, ForeignKey, types, or_, func
 import datetime
 from ckan.model.domain_object import DomainObject
@@ -326,8 +327,7 @@ from sqlalchemy import inspect
 
 
 def init_tables():
-    engine = sa.create_engine(config.get('sqlalchemy.url'))
-    Session = sessionmaker(bind=engine)()
+    engine = sa.create_engine(config.get('sqlalchemy.url'), poolclass=NullPool)
     BaseModel.metadata.create_all(engine)
     
     inspector = inspect(engine)
@@ -339,7 +339,7 @@ def init_tables():
 
 
 def teardown():
-    engine = sa.create_engine(config.get('sqlalchemy.url'))
+    engine = sa.create_engine(config.get('sqlalchemy.url'), poolclass=NullPool)
     inspector = inspect(engine)
     if inspector.has_table('showcase_approval'):
         table = BaseModel.metadata.tables.get('showcase_approval')
