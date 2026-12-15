@@ -28,6 +28,9 @@ def get_auth_functions():
         # Approval Workflow
         'ckanext_showcase_status_show': status_show,
         'ckanext_showcase_status_update': status_update,
+
+        # core package_show must respect the showcase approval workflow (F-08)
+        'package_show': package_show,
     }
 
 
@@ -83,6 +86,20 @@ def show(context, data_dict):
         return {'success': True}
     else:
         return {'success': False, 'msg': _('User not authorized to view this Reuse')}
+
+
+@tk.chained_auth_function
+@tk.auth_allow_anonymous_access
+def package_show(next_auth, context, data_dict):
+    '''Pending/rejected showcases are only visible to their creator and
+    portal admins, also through the generic package_show API.'''
+    pkg_id = data_dict.get('id') or ''
+    package = context.get('package') or model.Package.get(pkg_id)
+    if package is not None and package.type == utils.DATASET_TYPE_NAME:
+        result = show(context, {**data_dict, 'id': package.id})
+        if not result.get('success'):
+            return result
+    return next_auth(context, data_dict)
 
 
 @tk.auth_allow_anonymous_access

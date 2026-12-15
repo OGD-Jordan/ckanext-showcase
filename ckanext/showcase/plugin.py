@@ -251,6 +251,19 @@ class ShowcasePlugin(plugins.SingletonPlugin, lib_plugins.DefaultDatasetForm, De
 
             search_params.update({'q':q})
 
+        # Whatever the fq/q look like (e.g. "dataset_type:showcase" without
+        # the leading "+"), never return showcases that are not approved
+        # (F-08). Added as a separate Solr filter so it cannot be bypassed by
+        # the shape of the user-supplied query.
+        if approved_ids:
+            approved_q = ' OR '.join('"{0}"'.format(x) for x in approved_ids)
+            not_approved = '-(dataset_type:{0} AND -id:({1}))'.format(
+                DATASET_TYPE_NAME, approved_q)
+        else:
+            not_approved = '-dataset_type:{0}'.format(DATASET_TYPE_NAME)
+        search_params['fq_list'] = list(
+            search_params.get('fq_list') or []) + [not_approved]
+
         return search_params
 
 

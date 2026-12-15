@@ -17,6 +17,14 @@ import logging
 log = logging.getLogger(__name__)
 
 
+def _auth_context(context):
+    model = context['model']
+    user = context.get('user')
+    return {'model': model, 'session': model.Session, 'user': user,
+            'auth_user_obj': context.get('auth_user_obj') or
+            (model.User.get(user) if user else None)}
+
+
 @tk.side_effect_free
 def showcase_show(context, data_dict):
     tk.check_access('ckanext_showcase_show', context, data_dict)
@@ -36,7 +44,17 @@ def showcase_show(context, data_dict):
         if 'creator_user_id' in pkg_dict:
             model = context["model"]
             user_obj = model.User.get(pkg_dict.get('creator_user_id'))
-            pkg_dict['creator'] = md.user_dictize(user_obj, context) if user_obj else {}
+            creator = md.user_dictize(user_obj, context) if user_obj else {}
+            viewer = model.User.get(context.get('user') or '')
+            full = context.get('ignore_auth') or (viewer and (
+                viewer.id == pkg_dict.get('creator_user_id')
+                or authz.is_authorized_boolean('is_portal_admin', context)))
+            if not full:
+                # do not expose email_hash, sysadmin flag, state, etc. (F-08)
+                creator = {k: creator.get(k) for k in (
+                    'id', 'name', 'fullname', 'display_name',
+                    'image_url', 'image_display_url') if k in creator}
+            pkg_dict['creator'] = creator
     except Exception as e:
         print(f"SHOWCASE_DEBUG 8.5: {str(e)}")
 
@@ -61,6 +79,10 @@ def showcase_list(context, data_dict):
     
     showcase_ids_list = []
     for pkg in q.all():
+        # private showcases are only listed for callers allowed to read them
+        if not authz.is_authorized_boolean(
+                'package_show', _auth_context(context), {'id': pkg.id}):
+            continue
         showcase_ids_list.append(
             pkg.id
         )
