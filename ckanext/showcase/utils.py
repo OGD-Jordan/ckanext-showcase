@@ -631,17 +631,27 @@ from sqlalchemy import inspect
 import sqlalchemy as sa
 from ckan.common import config
 
+_APPROVAL_TABLE_EXISTS = None
+
+
 def get_approved_showcase_ids():
-    # use CKAN's engine instead of a private pool per worker
-    inspector = inspect(model.meta.engine)
-    if not inspector.has_table('showcase_approval'):
+    # Whether the table exists is checked once per process (it was a schema
+    # query on every dataset search); the list is cached for the request.
+    global _APPROVAL_TABLE_EXISTS
+    if _APPROVAL_TABLE_EXISTS is None:
+        _APPROVAL_TABLE_EXISTS = inspect(model.meta.engine).has_table('showcase_approval')
+    if not _APPROVAL_TABLE_EXISTS:
         return []
-    
+
+    from flask import g, has_request_context
+    if has_request_context() and getattr(g, '_showcase_approved_ids', None) is not None:
+        return list(g._showcase_approved_ids)
+
     q = ShowcaseApprovalStatus.filter_showcases(status=ApprovalStatus.APPROVED.value)
-    return [
-        showcase.id
-        for showcase in q.all()
-    ]
+    ids = [showcase.id for showcase in q.all()]
+    if has_request_context():
+        g._showcase_approved_ids = ids
+    return list(ids)
 
 
 def init_db_tables():
