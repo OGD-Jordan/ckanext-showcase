@@ -46,15 +46,26 @@ def _is_user_the_creator(context, data_dict, key='id'):
     return result
 
 
-def _can_manage_reuse(context):
-    """Reuse cases are managed by government entities only (MoDEE):
-    portal admins can create them; end users can no longer submit or
-    edit Reuse cases (sysadmins bypass auth as usual)."""
+def _is_portal_admin(context):
     return authz.is_authorized_boolean('is_portal_admin', context)
 
 
+def _can_submit_reuse(context):
+    """Any registered (logged-in) end user can submit a Reuse case; it
+    enters the approval workflow as pending and stays hidden until a
+    portal admin approves it. Anonymous users are asked to log in."""
+    return not authz.auth_not_logged_in(context)
+
+
+def _can_manage_reuse(context, data_dict, key='id'):
+    """A Reuse case can be edited (and its datasets managed) by its
+    creator or a portal admin (sysadmins bypass auth as usual)."""
+    return _is_portal_admin(context) \
+        or _is_user_the_creator(context, data_dict or {}, key=key)
+
+
 def create(context, data_dict):
-    if _can_manage_reuse(context):
+    if _can_submit_reuse(context):
         return {'success': True}
     return {'success': False,
             'msg': _('User not authorized to submit a Reuse')}
@@ -68,7 +79,7 @@ def delete(context, data_dict):
 
 
 def update(context, data_dict):
-    if _can_manage_reuse(context):
+    if _can_manage_reuse(context, data_dict):
         return {'success': True}
     else:
         return {
@@ -121,19 +132,19 @@ def showcase_list(context, data_dict):
 def package_association_create(context, data_dict):
     '''Create a package showcase association.
 
-       Only sysadmins or user listed as Showcase Admins can create a
+       Only portal admins or the showcase creator can create a
        package/showcase association.
     '''
-    return {'success': _can_manage_reuse(context)}
+    return {'success': _can_manage_reuse(context, data_dict, key='showcase_id')}
 
 
 def package_association_delete(context, data_dict):
     '''Delete a package showcase association.
 
-       Only sysadmins or user listed as Showcase Admins can delete a
+       Only portal admins or the showcase creator can delete a
        package/showcase association.
     '''
-    return {'success': _can_manage_reuse(context)}
+    return {'success': _can_manage_reuse(context, data_dict, key='showcase_id')}
 
 
 @tk.auth_allow_anonymous_access
@@ -153,7 +164,7 @@ def package_showcase_list(context, data_dict):
 
 
 def showcase_upload(context, data_dict):
-    return {'success': _can_manage_reuse(context)}
+    return {'success': _can_submit_reuse(context)}
 
 
 def status_show(context, data_dict):
