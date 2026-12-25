@@ -26,7 +26,7 @@
         (_('Name Ascending'), 'title_string asc'),
         (_('Name Descending'), 'title_string desc'),
         (_('Last Modified'), 'metadata_modified desc'),
-        (_('Popular'), 'views_recent desc') if g.tracking_enabled else (false, false) ]
+        (_('Popular'), 'views_recent desc') if h.ogd_views_enabled() else (false, false) ]
       %}
       {% 
         snippet 'showcase/snippets/advance_search_form.html', 
